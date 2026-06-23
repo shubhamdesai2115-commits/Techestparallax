@@ -1,0 +1,1129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>COSMOS — An Interactive Journey</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;700&family=Space+Mono:wght@400;700&display=swap');
+
+  *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    --deep: #050510;
+    --void: #080820;
+    --nebula-blue: #1a1a4e;
+    --nebula-purple: #2d0a4e;
+    --nebula-pink: #4e0a2d;
+    --star-white: #e8eaf6;
+    --accent-cyan: #00e5ff;
+    --accent-violet: #aa00ff;
+    --accent-gold: #ffd54f;
+    --text-primary: #e8eaf6;
+    --text-muted: #7986cb;
+  }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    font-family: 'Space Grotesk', sans-serif;
+    background: var(--deep);
+    color: var(--text-primary);
+    overflow-x: hidden;
+  }
+
+  /* ── CURSOR ── */
+  .cursor {
+    position: fixed;
+    width: 12px; height: 12px;
+    background: var(--accent-cyan);
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 9999;
+    transform: translate(-50%, -50%);
+    transition: transform 0.1s, width 0.3s, height 0.3s, opacity 0.3s;
+    mix-blend-mode: screen;
+  }
+  .cursor-ring {
+    position: fixed;
+    width: 40px; height: 40px;
+    border: 1px solid rgba(0,229,255,0.4);
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 9998;
+    transform: translate(-50%, -50%);
+    transition: transform 0.15s ease-out, width 0.3s, height 0.3s;
+  }
+
+  /* ── PARALLAX CONTAINER ── */
+  .parallax-section {
+    position: relative;
+    overflow: hidden;
+  }
+
+  /* ── HERO ── */
+  #hero {
+    height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+  }
+
+  .star-layer {
+    position: absolute;
+    inset: -20%;
+    width: 140%; height: 140%;
+    will-change: transform;
+  }
+
+  #stars-far { z-index: 1; }
+  #stars-mid { z-index: 2; }
+  #stars-near { z-index: 3; }
+  #nebula-bg { z-index: 0; }
+
+  canvas#starfield {
+    position: absolute;
+    inset: 0;
+    width: 100%; height: 100%;
+  }
+
+  .nebula-blob {
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(80px);
+    opacity: 0.25;
+  }
+
+  .nebula-blob.b1 {
+    width: 600px; height: 600px;
+    background: radial-gradient(circle, #aa00ff 0%, transparent 70%);
+    top: -10%; left: -15%;
+  }
+  .nebula-blob.b2 {
+    width: 800px; height: 500px;
+    background: radial-gradient(circle, #00e5ff 0%, transparent 70%);
+    top: 20%; right: -20%;
+  }
+  .nebula-blob.b3 {
+    width: 500px; height: 500px;
+    background: radial-gradient(circle, #ff4081 0%, transparent 70%);
+    bottom: -10%; left: 30%;
+  }
+
+  .hero-content {
+    position: relative;
+    z-index: 10;
+    padding: 2rem;
+  }
+
+  .hero-eyebrow {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.75rem;
+    letter-spacing: 0.4em;
+    color: var(--accent-cyan);
+    text-transform: uppercase;
+    margin-bottom: 1.5rem;
+    opacity: 0;
+    animation: fadeUp 1s 0.3s forwards;
+  }
+
+  .hero-title {
+    font-size: clamp(3rem, 10vw, 8rem);
+    font-weight: 700;
+    line-height: 0.9;
+    letter-spacing: -0.02em;
+    margin-bottom: 2rem;
+    opacity: 0;
+    animation: fadeUp 1s 0.5s forwards;
+  }
+
+  .hero-title span {
+    display: block;
+  }
+
+  .hero-title .outline {
+    -webkit-text-stroke: 1px var(--accent-violet);
+    color: transparent;
+  }
+
+  .hero-title .filled {
+    background: linear-gradient(135deg, var(--accent-cyan), var(--accent-violet));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .hero-subtitle {
+    font-size: 1.1rem;
+    color: var(--text-muted);
+    max-width: 500px;
+    margin: 0 auto 3rem;
+    line-height: 1.7;
+    opacity: 0;
+    animation: fadeUp 1s 0.7s forwards;
+  }
+
+  .scroll-hint {
+    position: absolute;
+    bottom: 2rem;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.5rem;
+    opacity: 0;
+    animation: fadeIn 1s 1.5s forwards;
+  }
+
+  .scroll-hint span {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 0.3em;
+    color: var(--text-muted);
+    text-transform: uppercase;
+  }
+
+  .scroll-line {
+    width: 1px;
+    height: 60px;
+    background: linear-gradient(to bottom, var(--accent-cyan), transparent);
+    animation: scrollPulse 1.5s infinite;
+  }
+
+  /* ── ASTRONAUT ── */
+  .astronaut-wrap {
+    position: absolute;
+    z-index: 8;
+    right: 8%;
+    top: 15%;
+    opacity: 0;
+    animation: fadeIn 1.5s 1s forwards;
+  }
+
+  .astronaut {
+    font-size: 7rem;
+    animation: drift 6s ease-in-out infinite;
+    display: block;
+    filter: drop-shadow(0 0 30px rgba(0,229,255,0.3));
+  }
+
+  /* ── PLANETS ── */
+  .planet {
+    position: absolute;
+    border-radius: 50%;
+    will-change: transform;
+  }
+
+  .planet-1 {
+    width: 180px; height: 180px;
+    background: radial-gradient(circle at 35% 35%, #7e57c2, #1a0533);
+    box-shadow: inset -30px -20px 40px rgba(0,0,0,0.5), 0 0 60px rgba(170,0,255,0.2);
+    top: 60%; left: 5%;
+    z-index: 5;
+  }
+
+  .planet-2 {
+    width: 80px; height: 80px;
+    background: radial-gradient(circle at 40% 35%, #4dd0e1, #00363a);
+    box-shadow: inset -15px -10px 25px rgba(0,0,0,0.5), 0 0 30px rgba(0,229,255,0.3);
+    top: 15%; right: 25%;
+    z-index: 4;
+  }
+
+  .planet-ring {
+    position: absolute;
+    width: 250px; height: 50px;
+    border: 3px solid rgba(170,0,255,0.3);
+    border-radius: 50%;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%) rotateX(70deg);
+  }
+
+  /* ── SECTIONS ── */
+  .section {
+    position: relative;
+    padding: 8rem 2rem;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+  }
+
+  .section-inner {
+    max-width: 1100px;
+    margin: 0 auto;
+    width: 100%;
+  }
+
+  /* ── REVEAL ANIMATION ── */
+  .reveal {
+    opacity: 0;
+    transform: translateY(50px);
+    transition: opacity 0.9s cubic-bezier(0.16, 1, 0.3, 1), transform 0.9s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .reveal.visible {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  .reveal-delay-1 { transition-delay: 0.1s; }
+  .reveal-delay-2 { transition-delay: 0.25s; }
+  .reveal-delay-3 { transition-delay: 0.4s; }
+
+  /* ── SECTION LABELS ── */
+  .section-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.7rem;
+    letter-spacing: 0.4em;
+    color: var(--accent-cyan);
+    text-transform: uppercase;
+    margin-bottom: 1.5rem;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+  }
+
+  .section-label::after {
+    content: '';
+    flex: 1;
+    max-width: 80px;
+    height: 1px;
+    background: var(--accent-cyan);
+    opacity: 0.4;
+  }
+
+  /* ── ABOUT SECTION ── */
+  #about {
+    background: linear-gradient(180deg, var(--deep) 0%, var(--nebula-blue) 50%, var(--deep) 100%);
+  }
+
+  .about-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6rem;
+    align-items: center;
+  }
+
+  .about-text h2 {
+    font-size: clamp(2.5rem, 5vw, 4rem);
+    font-weight: 700;
+    line-height: 1.1;
+    margin-bottom: 1.5rem;
+    letter-spacing: -0.02em;
+  }
+
+  .about-text h2 em {
+    font-style: normal;
+    background: linear-gradient(90deg, var(--accent-cyan), var(--accent-violet));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .about-text p {
+    color: var(--text-muted);
+    line-height: 1.8;
+    font-size: 1.05rem;
+    margin-bottom: 1rem;
+  }
+
+  .stat-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.5rem;
+  }
+
+  .stat-card {
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 16px;
+    padding: 1.5rem;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .stat-card::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, rgba(0,229,255,0.05) 0%, transparent 60%);
+  }
+
+  .stat-value {
+    font-size: 2.5rem;
+    font-weight: 700;
+    color: var(--accent-gold);
+    font-family: 'Space Mono', monospace;
+    line-height: 1;
+  }
+
+  .stat-label {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    margin-top: 0.5rem;
+    letter-spacing: 0.05em;
+  }
+
+  /* ── PARALLAX DIVIDER ── */
+  .parallax-divider {
+    height: 50vh;
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .divider-bg {
+    position: absolute;
+    inset: -30%;
+    width: 160%; height: 160%;
+    background:
+      radial-gradient(ellipse 80% 60% at 50% 50%, rgba(170,0,255,0.15) 0%, transparent 70%),
+      radial-gradient(ellipse 40% 40% at 20% 80%, rgba(0,229,255,0.1) 0%, transparent 70%);
+    will-change: transform;
+  }
+
+  .divider-text {
+    position: relative;
+    z-index: 2;
+    font-size: clamp(1.5rem, 5vw, 3.5rem);
+    font-weight: 300;
+    text-align: center;
+    color: rgba(232,234,246,0.6);
+    letter-spacing: 0.1em;
+    padding: 0 2rem;
+  }
+
+  .divider-text strong {
+    font-weight: 700;
+    color: var(--text-primary);
+  }
+
+  /* ── FEATURES ── */
+  #features {
+    background: linear-gradient(180deg, var(--deep) 0%, var(--nebula-purple) 50%, var(--deep) 100%);
+  }
+
+  .features-header {
+    text-align: center;
+    margin-bottom: 5rem;
+  }
+
+  .features-header h2 {
+    font-size: clamp(2rem, 4vw, 3.5rem);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+
+  .features-header p {
+    color: var(--text-muted);
+    margin-top: 1rem;
+    max-width: 500px;
+    margin-left: auto;
+    margin-right: auto;
+    line-height: 1.7;
+  }
+
+  .features-cards {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1.5rem;
+  }
+
+  .feature-card {
+    background: rgba(255,255,255,0.02);
+    border: 1px solid rgba(255,255,255,0.07);
+    border-radius: 20px;
+    padding: 2.5rem 2rem;
+    position: relative;
+    overflow: hidden;
+    transition: transform 0.3s, border-color 0.3s;
+    cursor: default;
+  }
+
+  .feature-card:hover {
+    transform: translateY(-6px);
+    border-color: rgba(0,229,255,0.2);
+  }
+
+  .feature-card::after {
+    content: '';
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, var(--accent-cyan), var(--accent-violet));
+    transform: scaleX(0);
+    transition: transform 0.3s;
+  }
+
+  .feature-card:hover::after { transform: scaleX(1); }
+
+  .feature-icon {
+    font-size: 2.5rem;
+    margin-bottom: 1.5rem;
+    display: block;
+  }
+
+  .feature-card h3 {
+    font-size: 1.2rem;
+    font-weight: 600;
+    margin-bottom: 0.75rem;
+    letter-spacing: -0.01em;
+  }
+
+  .feature-card p {
+    color: var(--text-muted);
+    font-size: 0.9rem;
+    line-height: 1.7;
+  }
+
+  /* ── PARALLAX QUOTE ── */
+  #quote-parallax {
+    height: 60vh;
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .quote-bg-far {
+    position: absolute;
+    inset: -50%;
+    width: 200%; height: 200%;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='400'%3E%3Ccircle cx='200' cy='200' r='180' fill='none' stroke='rgba(0,229,255,0.03)' stroke-width='60'/%3E%3Ccircle cx='200' cy='200' r='120' fill='none' stroke='rgba(170,0,255,0.03)' stroke-width='40'/%3E%3C/svg%3E") center/contain no-repeat;
+    will-change: transform;
+  }
+
+  .quote-content {
+    position: relative;
+    z-index: 2;
+    text-align: center;
+    padding: 0 2rem;
+    max-width: 800px;
+  }
+
+  blockquote {
+    font-size: clamp(1.5rem, 3.5vw, 2.5rem);
+    font-weight: 300;
+    line-height: 1.4;
+    letter-spacing: -0.01em;
+    color: rgba(232,234,246,0.85);
+  }
+
+  blockquote .accent { color: var(--accent-cyan); }
+
+  cite {
+    display: block;
+    margin-top: 2rem;
+    font-family: 'Space Mono', monospace;
+    font-size: 0.75rem;
+    letter-spacing: 0.3em;
+    color: var(--text-muted);
+    font-style: normal;
+  }
+
+  /* ── TIMELINE ── */
+  #timeline {
+    background: var(--deep);
+  }
+
+  .timeline-list {
+    position: relative;
+    padding-left: 3rem;
+    margin-top: 3rem;
+  }
+
+  .timeline-list::before {
+    content: '';
+    position: absolute;
+    left: 0.5rem;
+    top: 0; bottom: 0;
+    width: 1px;
+    background: linear-gradient(to bottom, var(--accent-cyan), var(--accent-violet), transparent);
+  }
+
+  .timeline-item {
+    position: relative;
+    margin-bottom: 3rem;
+    padding: 2rem;
+    background: rgba(255,255,255,0.02);
+    border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 16px;
+  }
+
+  .timeline-item::before {
+    content: '';
+    position: absolute;
+    left: -2.5rem;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 12px; height: 12px;
+    border-radius: 50%;
+    background: var(--accent-cyan);
+    box-shadow: 0 0 20px var(--accent-cyan);
+  }
+
+  .timeline-item h3 {
+    font-size: 1.1rem;
+    font-weight: 600;
+    margin-bottom: 0.5rem;
+  }
+
+  .timeline-item p {
+    color: var(--text-muted);
+    font-size: 0.9rem;
+    line-height: 1.6;
+  }
+
+  .timeline-tag {
+    display: inline-block;
+    margin-bottom: 0.75rem;
+    font-family: 'Space Mono', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--accent-violet);
+    background: rgba(170,0,255,0.1);
+    border: 1px solid rgba(170,0,255,0.2);
+    border-radius: 100px;
+    padding: 0.25rem 0.75rem;
+  }
+
+  /* ── CTA ── */
+  #cta {
+    text-align: center;
+    padding: 10rem 2rem;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .cta-bg {
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(ellipse 70% 60% at 50% 50%, rgba(0,229,255,0.06) 0%, transparent 70%),
+      radial-gradient(ellipse 40% 40% at 30% 20%, rgba(170,0,255,0.08) 0%, transparent 70%);
+  }
+
+  #cta h2 {
+    position: relative;
+    font-size: clamp(2.5rem, 6vw, 5rem);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    margin-bottom: 1.5rem;
+  }
+
+  #cta p {
+    position: relative;
+    color: var(--text-muted);
+    max-width: 500px;
+    margin: 0 auto 3rem;
+    line-height: 1.7;
+    font-size: 1.05rem;
+  }
+
+  .btn-primary {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 1rem 2.5rem;
+    background: linear-gradient(135deg, var(--accent-cyan), var(--accent-violet));
+    color: white;
+    font-family: 'Space Grotesk', sans-serif;
+    font-weight: 600;
+    font-size: 1rem;
+    border: none;
+    border-radius: 100px;
+    cursor: pointer;
+    text-decoration: none;
+    transition: transform 0.3s, box-shadow 0.3s;
+    box-shadow: 0 0 40px rgba(0,229,255,0.2);
+  }
+
+  .btn-primary:hover {
+    transform: scale(1.05);
+    box-shadow: 0 0 60px rgba(0,229,255,0.35);
+  }
+
+  /* ── FOOTER ── */
+  footer {
+    border-top: 1px solid rgba(255,255,255,0.05);
+    padding: 3rem 2rem;
+    text-align: center;
+  }
+
+  footer p {
+    color: var(--text-muted);
+    font-size: 0.85rem;
+    font-family: 'Space Mono', monospace;
+  }
+
+  /* ── PROGRESS BAR ── */
+  .progress-bar {
+    position: fixed;
+    top: 0; left: 0;
+    height: 2px;
+    background: linear-gradient(90deg, var(--accent-cyan), var(--accent-violet));
+    z-index: 1000;
+    transform-origin: left;
+    transform: scaleX(0);
+    transition: transform 0.1s;
+  }
+
+  /* ── NAV ── */
+  nav {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    z-index: 100;
+    padding: 1.5rem 3rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    transition: background 0.4s;
+  }
+
+  nav.scrolled {
+    background: rgba(5,5,16,0.85);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border-bottom: 1px solid rgba(255,255,255,0.05);
+  }
+
+  .nav-logo {
+    font-family: 'Space Mono', monospace;
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    letter-spacing: 0.1em;
+    text-decoration: none;
+  }
+
+  .nav-logo span { color: var(--accent-cyan); }
+
+  .nav-links {
+    display: flex;
+    gap: 2.5rem;
+    list-style: none;
+  }
+
+  .nav-links a {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    text-decoration: none;
+    letter-spacing: 0.05em;
+    transition: color 0.2s;
+  }
+
+  .nav-links a:hover { color: var(--text-primary); }
+
+  /* ── ANIMATIONS ── */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(30px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; }
+    to   { opacity: 1; }
+  }
+
+  @keyframes drift {
+    0%, 100% { transform: translateY(0px) rotate(-3deg); }
+    50%       { transform: translateY(-20px) rotate(3deg); }
+  }
+
+  @keyframes scrollPulse {
+    0%, 100% { opacity: 1; transform: scaleY(1); }
+    50%       { opacity: 0.3; transform: scaleY(0.7); }
+  }
+
+  @keyframes twinkle {
+    0%, 100% { opacity: 1; }
+    50%       { opacity: 0.2; }
+  }
+
+  /* ── RESPONSIVE ── */
+  @media (max-width: 768px) {
+    .about-grid { grid-template-columns: 1fr; gap: 3rem; }
+    .features-cards { grid-template-columns: 1fr; }
+    nav { padding: 1rem 1.5rem; }
+    .nav-links { display: none; }
+    .astronaut-wrap { right: 3%; top: 10%; }
+    .astronaut { font-size: 4rem; }
+    .planet-1 { width: 100px; height: 100px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .astronaut { animation: none; }
+    .scroll-line { animation: none; }
+    .reveal { transition: none; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Progress bar -->
+<div class="progress-bar" id="progressBar"></div>
+
+<!-- Custom cursor -->
+<div class="cursor" id="cursor"></div>
+<div class="cursor-ring" id="cursorRing"></div>
+
+<!-- Nav -->
+<nav id="mainNav">
+  <a href="#" class="nav-logo">COS<span>M</span>OS</a>
+  <ul class="nav-links">
+    <li><a href="#about">About</a></li>
+    <li><a href="#features">Explore</a></li>
+    <li><a href="#timeline">Journey</a></li>
+    <li><a href="#cta">Contact</a></li>
+  </ul>
+</nav>
+
+<!-- HERO -->
+<section id="hero" class="parallax-section">
+  <div id="nebula-bg">
+    <div class="nebula-blob b1" data-parallax="0.3"></div>
+    <div class="nebula-blob b2" data-parallax="0.2"></div>
+    <div class="nebula-blob b3" data-parallax="0.15"></div>
+  </div>
+
+  <canvas id="starfield"></canvas>
+
+  <!-- Planets -->
+  <div class="planet planet-1" id="planet1">
+    <div class="planet-ring"></div>
+  </div>
+  <div class="planet planet-2" id="planet2"></div>
+
+  <!-- Astronaut -->
+  <div class="astronaut-wrap" id="astronaut">
+    <span class="astronaut">🧑‍🚀</span>
+  </div>
+
+  <div class="hero-content">
+    <p class="hero-eyebrow">Welcome to the infinite</p>
+    <h1 class="hero-title">
+      <span class="outline">EXPLORE</span>
+      <span class="filled">THE COSMOS</span>
+    </h1>
+    <p class="hero-subtitle">A journey through space, time, and the stunning beauty of everything that lies beyond our horizon.</p>
+  </div>
+
+  <div class="scroll-hint">
+    <span>Scroll to explore</span>
+    <div class="scroll-line"></div>
+  </div>
+</section>
+
+<!-- ABOUT -->
+<section id="about" class="section parallax-section">
+  <div class="section-inner">
+    <div class="about-grid">
+      <div class="about-text">
+        <p class="section-label reveal">Chapter One</p>
+        <h2 class="reveal reveal-delay-1">The <em>Universe</em> at your fingertips</h2>
+        <p class="reveal reveal-delay-2">The cosmos is vast beyond imagination — 93 billion light-years of observable space, containing over two trillion galaxies, each with billions of stars and worlds.</p>
+        <p class="reveal reveal-delay-3">Every element heavier than hydrogen was forged inside a dying star. We are, quite literally, made of stardust.</p>
+      </div>
+      <div class="stat-grid">
+        <div class="stat-card reveal reveal-delay-1">
+          <div class="stat-value">2T+</div>
+          <div class="stat-label">Galaxies in observable universe</div>
+        </div>
+        <div class="stat-card reveal reveal-delay-2">
+          <div class="stat-value">13.8B</div>
+          <div class="stat-label">Years since the Big Bang</div>
+        </div>
+        <div class="stat-card reveal reveal-delay-3">
+          <div class="stat-value">186K</div>
+          <div class="stat-label">Miles per second — speed of light</div>
+        </div>
+        <div class="stat-card reveal reveal-delay-1">
+          <div class="stat-value">∞</div>
+          <div class="stat-label">Mysteries still unanswered</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- PARALLAX DIVIDER 1 -->
+<div class="parallax-divider">
+  <div class="divider-bg" id="dividerBg1"></div>
+  <div class="divider-text reveal">
+    <strong>Every star</strong> you see in the night sky<br>is a sun — many far larger than our own.
+  </div>
+</div>
+
+<!-- FEATURES -->
+<section id="features" class="section">
+  <div class="section-inner">
+    <div class="features-header">
+      <p class="section-label reveal" style="justify-content:center">Chapter Two</p>
+      <h2 class="reveal reveal-delay-1">What lies beyond</h2>
+      <p class="reveal reveal-delay-2">The universe holds wonders that challenge the limits of human comprehension and imagination.</p>
+    </div>
+    <div class="features-cards">
+      <div class="feature-card reveal reveal-delay-1">
+        <span class="feature-icon">🌌</span>
+        <h3>Nebulae</h3>
+        <p>Vast clouds of gas and dust — stellar nurseries where new stars are born from the gravitational collapse of matter over millions of years.</p>
+      </div>
+      <div class="feature-card reveal reveal-delay-2">
+        <span class="feature-icon">⚫</span>
+        <h3>Black Holes</h3>
+        <p>Regions where gravity is so strong that nothing — not even light — can escape once it crosses the event horizon. Time itself slows near their edge.</p>
+      </div>
+      <div class="feature-card reveal reveal-delay-3">
+        <span class="feature-icon">💫</span>
+        <h3>Pulsars</h3>
+        <p>Rapidly rotating neutron stars that emit beams of electromagnetic radiation, pulsing like a cosmic lighthouse across the void of space.</p>
+      </div>
+      <div class="feature-card reveal reveal-delay-1">
+        <span class="feature-icon">🪐</span>
+        <h3>Exoplanets</h3>
+        <p>Over 5,500 worlds discovered beyond our solar system. Some orbit in the habitable zone — the "Goldilocks" distance for liquid water to exist.</p>
+      </div>
+      <div class="feature-card reveal reveal-delay-2">
+        <span class="feature-icon">✨</span>
+        <h3>Dark Matter</h3>
+        <p>An invisible substance making up 27% of the universe. We can't see or detect it directly, yet its gravitational pull shapes every galaxy we observe.</p>
+      </div>
+      <div class="feature-card reveal reveal-delay-3">
+        <span class="feature-icon">🌠</span>
+        <h3>Gamma-Ray Bursts</h3>
+        <p>The most energetic explosions in the known universe — releasing more energy in seconds than our Sun will emit over its entire 10-billion-year lifetime.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- PARALLAX QUOTE -->
+<div id="quote-parallax" class="parallax-section">
+  <div class="quote-bg-far" id="quoteBg"></div>
+  <div class="quote-content">
+    <blockquote class="reveal">
+      "The cosmos is within us. We are made of <span class="accent">star-stuff</span>. We are a way for the universe to know itself."
+    </blockquote>
+    <cite class="reveal reveal-delay-2">— Carl Sagan, Cosmos</cite>
+  </div>
+</div>
+
+<!-- TIMELINE -->
+<section id="timeline" class="section">
+  <div class="section-inner">
+    <p class="section-label reveal">Chapter Three</p>
+    <h2 class="reveal reveal-delay-1" style="font-size: clamp(2rem,4vw,3.5rem); font-weight:700; letter-spacing:-0.02em; margin-bottom:0.5rem">The cosmic timeline</h2>
+    <p class="reveal reveal-delay-2" style="color:var(--text-muted); line-height:1.7; margin-bottom:1rem">From the first moment to now — a 13.8 billion year journey.</p>
+
+    <div class="timeline-list">
+      <div class="timeline-item reveal">
+        <span class="timeline-tag">T = 0</span>
+        <h3>The Big Bang</h3>
+        <p>In an instant of unimaginable density and heat, space, time, and all matter erupted into existence. The universe began as a singularity smaller than an atom.</p>
+      </div>
+      <div class="timeline-item reveal reveal-delay-1">
+        <span class="timeline-tag">380,000 years</span>
+        <h3>The First Light</h3>
+        <p>The universe cooled enough for electrons and protons to combine into hydrogen atoms. For the first time, light could travel freely — the Cosmic Microwave Background.</p>
+      </div>
+      <div class="timeline-item reveal reveal-delay-2">
+        <span class="timeline-tag">200 million years</span>
+        <h3>First Stars Ignite</h3>
+        <p>Massive Population III stars blazed to life, seeding the cosmos with heavier elements when they died in spectacular supernova explosions.</p>
+      </div>
+      <div class="timeline-item reveal reveal-delay-3">
+        <span class="timeline-tag">4.6 billion years ago</span>
+        <h3>Our Solar System Forms</h3>
+        <p>A molecular cloud collapsed under gravity, forming our Sun and the planets from the leftover disk of gas and dust that swirled around it.</p>
+      </div>
+      <div class="timeline-item reveal reveal-delay-1">
+        <span class="timeline-tag">Now</span>
+        <h3>You, Reading This</h3>
+        <p>13.8 billion years of cosmic history — stars born and dying, galaxies colliding, elements forged — all led to this single moment of consciousness looking back at the stars.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- CTA -->
+<section id="cta">
+  <div class="cta-bg"></div>
+  <h2 class="reveal">Ready to <em style="font-style:normal; background:linear-gradient(135deg,var(--accent-cyan),var(--accent-violet)); -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text;">explore?</em></h2>
+  <p class="reveal reveal-delay-1">The universe is 13.8 billion years old. You have a lifetime. Start looking up.</p>
+  <a href="#hero" class="btn-primary reveal reveal-delay-2">
+    <span>Begin the Journey</span>
+    <span>→</span>
+  </a>
+</section>
+
+<!-- FOOTER -->
+<footer>
+  <p>COSMOS — An Interactive Parallax Experience &nbsp;·&nbsp; Built with HTML, CSS & Vanilla JS</p>
+</footer>
+
+<script>
+// ── CURSOR ──
+const cursor = document.getElementById('cursor');
+const ring = document.getElementById('cursorRing');
+let mx = 0, my = 0, rx = 0, ry = 0;
+
+document.addEventListener('mousemove', e => {
+  mx = e.clientX; my = e.clientY;
+  cursor.style.left = mx + 'px';
+  cursor.style.top  = my + 'px';
+});
+
+(function animRing() {
+  rx += (mx - rx) * 0.12;
+  ry += (my - ry) * 0.12;
+  ring.style.left = rx + 'px';
+  ring.style.top  = ry + 'px';
+  requestAnimationFrame(animRing);
+})();
+
+// ── STARFIELD CANVAS ──
+const canvas = document.getElementById('starfield');
+const ctx = canvas.getContext('2d');
+let stars = [];
+
+function resizeCanvas() {
+  canvas.width  = window.innerWidth;
+  canvas.height = window.innerHeight;
+}
+resizeCanvas();
+window.addEventListener('resize', () => { resizeCanvas(); initStars(); });
+
+function initStars() {
+  stars = [];
+  const count = Math.floor((canvas.width * canvas.height) / 3000);
+  for (let i = 0; i < count; i++) {
+    stars.push({
+      x: Math.random() * canvas.width,
+      y: Math.random() * canvas.height,
+      r: Math.random() * 1.5 + 0.2,
+      o: Math.random(),
+      speed: Math.random() * 0.5 + 0.2,
+      phase: Math.random() * Math.PI * 2,
+      layer: Math.floor(Math.random() * 3)
+    });
+  }
+}
+initStars();
+
+let t = 0;
+function drawStars(scrollY) {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  t += 0.005;
+  for (const s of stars) {
+    const twinkle = 0.4 + 0.6 * Math.abs(Math.sin(t * s.speed + s.phase));
+    const parallaxOffset = scrollY * (0.05 + s.layer * 0.03);
+    const y = (s.y - parallaxOffset % canvas.height + canvas.height) % canvas.height;
+    ctx.beginPath();
+    ctx.arc(s.x, y, s.r, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(232,234,246,${s.o * twinkle})`;
+    ctx.fill();
+  }
+  requestAnimationFrame(() => drawStars(currentScroll));
+}
+
+let currentScroll = 0;
+drawStars(0);
+
+// ── PARALLAX SCROLL ──
+let ticking = false;
+
+window.addEventListener('scroll', () => {
+  currentScroll = window.scrollY;
+  if (!ticking) {
+    requestAnimationFrame(updateParallax);
+    ticking = true;
+  }
+});
+
+function updateParallax() {
+  const sy = currentScroll;
+  const wh = window.innerHeight;
+
+  // Hero nebula blobs
+  document.querySelectorAll('.nebula-blob').forEach(el => {
+    const speed = parseFloat(el.dataset.parallax) || 0.2;
+    el.style.transform = `translateY(${sy * speed}px)`;
+  });
+
+  // Planets
+  const p1 = document.getElementById('planet1');
+  if (p1) p1.style.transform = `translateY(${-sy * 0.25}px)`;
+
+  const p2 = document.getElementById('planet2');
+  if (p2) p2.style.transform = `translateY(${-sy * 0.15}px) translateX(${sy * 0.05}px)`;
+
+  // Astronaut
+  const ast = document.getElementById('astronaut');
+  if (ast) ast.style.transform = `translateY(${-sy * 0.3}px)`;
+
+  // Divider bg
+  const db1 = document.getElementById('dividerBg1');
+  if (db1) {
+    const rect = db1.closest('.parallax-divider').getBoundingClientRect();
+    const offset = (rect.top / wh - 0.5) * -80;
+    db1.style.transform = `translateY(${offset}px)`;
+  }
+
+  // Quote bg
+  const qbg = document.getElementById('quoteBg');
+  if (qbg) {
+    const rect = qbg.closest('.parallax-section').getBoundingClientRect();
+    const offset = (rect.top / wh - 0.5) * -100;
+    qbg.style.transform = `translateY(${offset}px) scale(1.1)`;
+  }
+
+  // Nav
+  const nav = document.getElementById('mainNav');
+  nav.classList.toggle('scrolled', sy > 50);
+
+  // Progress bar
+  const docH = document.documentElement.scrollHeight - wh;
+  const progress = sy / docH;
+  document.getElementById('progressBar').style.transform = `scaleX(${progress})`;
+
+  ticking = false;
+}
+
+// ── SCROLL REVEAL ──
+const reveals = document.querySelectorAll('.reveal');
+const observer = new IntersectionObserver(entries => {
+  entries.forEach(e => {
+    if (e.isIntersecting) {
+      e.target.classList.add('visible');
+      observer.unobserve(e.target);
+    }
+  });
+}, { threshold: 0.15 });
+
+reveals.forEach(el => observer.observe(el));
+
+// ── MOUSE PARALLAX ON HERO ──
+document.getElementById('hero').addEventListener('mousemove', e => {
+  const cx = window.innerWidth / 2;
+  const cy = window.innerHeight / 2;
+  const dx = (e.clientX - cx) / cx;
+  const dy = (e.clientY - cy) / cy;
+
+  const p1 = document.getElementById('planet1');
+  if (p1) p1.style.transform += ` translate(${dx * 15}px, ${dy * 15}px)`;
+
+  const p2 = document.getElementById('planet2');
+  if (p2) p2.style.transform += ` translate(${dx * -20}px, ${dy * -20}px)`;
+});
+</script>
+</body>
+</html>
